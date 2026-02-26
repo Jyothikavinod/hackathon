@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TruthStream</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <header>
+            <div class="logo">
+                <i data-lucide="shield-check" class="icon-primary"></i>
+                <h1>Truth<span>Stream</span></h1>
+            </div>
+            <p class="subtitle">Real-time Fact-Checked Feed</p>
+            <div class="status-bar">
+                <span class="live-dot"></span>
+                <span id="live-status">Connecting to news feeds...</span>
+                <span class="sep">·</span>
+                <span id="post-count">0 posts</span>
+            </div>
+        </header>
+
+        <main>
+            <!-- Manual composer -->
+            <div class="composer-card glass-panel">
+                <textarea id="post-input" placeholder="Or type your own claim / question to fact-check..."></textarea>
+                <div class="composer-actions">
+                    <button id="post-btn" class="btn-primary">
+                        <i data-lucide="send"></i> Post
+                    </button>
+                </div>
+            </div>
+
+            <!-- Subreddit filter chips -->
+            <div class="filter-bar">
+                <span class="filter-label">Filter:</span>
+                <button class="chip active" data-filter="all">All</button>
+                <button class="chip" data-filter="rss">📰 News Feed</button>
+                <button class="chip" data-filter="manual">✏️ Manual</button>
+            </div>
+
+            <div class="feed" id="feed-container">
+                <!-- Posts will be injected here -->
+            </div>
+        </main>
+    </div>
+
+    <template id="post-template">
+        <div class="post-card glass-panel">
+            <div class="post-header">
+                <div class="avatar"></div>
+                <div class="user-info">
+                    <div class="user-top-row">
+                        <span class="username"></span>
+                        <span class="source-badge"></span>
+                    </div>
+                    <div class="user-meta-row">
+                        <span class="timestamp"></span>
+                        <a class="subreddit-tag hidden" href="#" target="_blank"></a>
+                    </div>
+                </div>
+            </div>
+            <div class="post-content"></div>
+            <div class="post-footer hidden">
+                <a class="view-original" href="#" target="_blank">
+                    <i data-lucide="external-link"></i> View Article
+                </a>
+            </div>
+
+            <div class="fact-check-prompt hidden">
+                <button class="btn-factcheck">
+                    <i data-lucide="search-check"></i> Fact-Check This
+                </button>
+            </div>
+
+            <div class="bot-reply-container hidden">
+                <div class="bot-header">
+                    <i data-lucide="bot" class="bot-icon"></i>
+                    <span class="bot-title">TruthBot Fact Check</span>
+                </div>
+                <div class="bot-verdict-pill"></div>
+                <div class="bot-summary"></div>
+                <div class="bot-sources hidden">
+                    <strong>Sources:</strong>
+                    <ul class="sources-list"></ul>
+                </div>
+                <!-- Manual Overrides -->
+                <div class="bot-overrides">
+                    <button class="btn-override btn-true" title="Mark as True">✅ True</button>
+                    <button class="btn-override btn-false" title="Mark as False">❌ False</button>
+                    <button class="btn-override btn-unverified" title="Mark as Unverified">❓ Unverified</button>
+                </div>
+            </div>
+            <div class="bot-loading hidden">
+                <div class="spinner"></div>
+                <span>Analyzing post...</span>
+            </div>
+        </div>
+    </template>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
