@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List
 from . import bot
-import rss_monitor
+from . import rss_monitor
 
 posts_db = []
 post_id_ref = [1]
