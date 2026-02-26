@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:8000/api/posts';
+const API_URL = '/api/posts';
 const feedContainer = document.getElementById('feed-container');
 const postInput = document.getElementById('post-input');
 const postBtn = document.getElementById('post-btn');
