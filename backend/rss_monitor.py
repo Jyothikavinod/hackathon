@@ -1,7 +1,7 @@
 import asyncio
 import feedparser
 import datetime
-import bot  # Bot analysis logic
+from . import bot  # Bot analysis logic
 
 FEEDS = {
     "BBC News": "http://feeds.bbci.co.uk/news/rss.xml",
