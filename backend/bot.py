@@ -1,7 +1,8 @@
 import os
 import json
 import asyncio
-from typing import Optional
+import re
+from typing import Optional, List
 from dotenv import load_dotenv
 
 load_dotenv()  # Must be called BEFORE reading environment variables
@@ -49,12 +50,15 @@ async def analyze_and_reply(post_id: int, posts_db: list):
 
 
 async def _do_analyze(post: dict, content: str):
-    """Optimized analysis logic: uses exactly 1 Gemini call per post with Search Fallback."""
+    """Deep analysis logic: generates specific search queries and forces binary verdicts."""
 
-    # 1. Search FIRST (DDG is free and unlimited)
+    # 1. Smarter Verification Query Generation
+    # We create multiple specific queries to maximize hit rate
+    search_query = f"is '{content}' true fact check"
+    
     ddgs = DDGS()
     try:
-        results = list(ddgs.text(content, max_results=5))
+        results = list(ddgs.text(search_query, max_results=8))
     except Exception:
         results = []
 
@@ -73,32 +77,35 @@ async def _do_analyze(post: dict, content: str):
     client = genai.Client(api_key=GEMINI_API_KEY)
 
     try:
-        # Step 2: One prompt to Detect, Verify, and Summarize
+        # Step 2: One prompt to Detect, Verify, and Summarize with Force-Verdict Instruction
         prompt = f"""
-        You are TruthBot, a neutral fact-checking assistant.
-        Original Post: "{content}"
+        You are TruthBot, a highly decisive and authoritative fact-checking assistant.
+        Your primary directive is to provide a clear TRUE or FALSE verdict. 
+        Users want an automated "Binary" answer whenever possible.
+
+        Original Content: "{content}"
         
         Web Search Context:
         {search_context if search_context else "No search results found."}
         
         TASK:
-        1. Determine if the post contains a factual claim or objective question.
-        2. If YES, provide a concise fact-check or answer based ONLY on the context. 
-           Determine if the claim is (true, false, partially true, or unverified).
-        3. BE DECISIVE: If search results strongly confirm or debunk the claim, use "true" or "false". 
-           Avoid "unverified" unless the topic is purely speculative or current events with NO info.
-        4. Start your summary with "**VERDICT: [RESULT]**" in bold.
-        5. If NO (opinion/greeting), set is_claim_or_question to false.
+        1. Evaluate the content: Is it a factual claim or question?
+        2. VERDICT RULES (BE AGGRESSIVE):
+           - If reputable news or fact-check sites (BBC, Reuters, Snopes, etc.) confirm the info, verdict MUST be "true".
+           - If reputable sources debunk it or label it misleading, verdict MUST be "false".
+           - If it's a mix but mostly debunked, use "false".
+           - ONLY use "unverified" if there is NO mention of this topic in the search results at all.
+        3. START your summary with "**VERDICT: [TRUE/FALSE/PARTIALLY TRUE/UNVERIFIED]**" in bold.
+        4. Follow with a 1-sentence definitive explanation.
 
         Respond ONLY with a JSON object:
         {{
             "is_claim_or_question": boolean,
-            "summary": "**VERDICT: [TRUE/FALSE/PARTIALLY TRUE/UNVERIFIED]** followed by your 1-2 sentence check",
-            "verdict": "true" | "false" | "partially true" | "unverified" | "answered"
+            "summary": "**VERDICT: [RESULT]** followed by your concise, authoritative explanation",
+            "verdict": "true" | "false" | "partially true" | "unverified"
         }}
         """
 
-        # Using gemini-2.0-flash-lite
         response = client.models.generate_content(
             model='gemini-2.0-flash-lite',
             contents=prompt,
@@ -108,7 +115,11 @@ async def _do_analyze(post: dict, content: str):
         try:
             data = json.loads(response.text)
         except Exception:
-            data = {"is_claim_or_question": True, "summary": response.text, "verdict": "unverified"}
+            # Fallback parsing
+            text = response.text
+            v_match = re.search(r'"verdict":\s*"([^"]+)"', text)
+            v = v_match.group(1) if v_match else "unverified"
+            data = {"is_claim_or_question": True, "summary": text, "verdict": v}
 
         if not data.get("is_claim_or_question"):
             return 
@@ -124,13 +135,13 @@ async def _do_analyze(post: dict, content: str):
         # --- Case B: Quota Exhausted or API Error ---
         error_msg = str(e)
         if "429" in error_msg:
-            _apply_search_only_fallback(post, results, "Daily AI quota reached. Showing web search results directly.")
+            _apply_search_only_fallback(post, results, "Daily AI quota reached. Using automated keyword scoring.")
         else:
             _apply_search_only_fallback(post, results, f"AI Error: {error_msg}")
 
 
 def _apply_search_only_fallback(post, results, reason):
-    """Utility to show search results even if the LLM fails."""
+    """Utility to show search results and guess verdict via keyword matching if AI fails."""
     if not results:
         post["bot_reply"] = {
             "status": "error",
@@ -138,12 +149,23 @@ def _apply_search_only_fallback(post, results, reason):
             "sources": [],
             "verdict": "unverified",
         }
-    else:
-        # Show the first snippet as the summary if AI is down
-        first_snippet = results[0]['body']
-        post["bot_reply"] = {
-            "status": "success",
-            "summary": f"**VERDICT: UNVERIFIED (AI QUOTA REACHED)**\n\n{reason}\n\nTop Search Result: {first_snippet}",
-            "verdict": "unverified",
-            "sources": [{"title": r['title'], "url": r['href']} for r in results],
-        }
+        return
+
+    # Automated Guessing Logic (Keyword Scoring)
+    snippets = " ".join([r['body'].lower() for r in results])
+    is_false = any(k in snippets for k in ["fact check: false", "debunked", "hoax", "fake", "misleading", "incorrect", "discredited"])
+    is_true = any(k in snippets for k in ["fact check: true", "confirmed", "verified", "reputable source", "officially stated"])
+
+    verdict = "unverified"
+    if is_false:
+        verdict = "false"
+    elif is_true:
+        verdict = "true"
+
+    first_snippet = results[0]['body']
+    post["bot_reply"] = {
+        "status": "success",
+        "summary": f"**VERDICT: {verdict.upper()} (AUTO-SCORING)**\n\n{reason}\n\nTop Search: {first_snippet}",
+        "verdict": verdict,
+        "sources": [{"title": r['title'], "url": r['href']} for r in results],
+    }

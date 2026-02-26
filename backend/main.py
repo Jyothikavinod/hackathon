@@ -16,14 +16,14 @@ post_id_ref = [1]
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # RSS monitor starts on startup — only ingests articles, never calls Gemini
+    # RSS monitor starts on startup — now with automated "High Importance" checking
     asyncio.create_task(
         rss_monitor.stream_rss_feeds(posts_db, post_id_ref)
     )
     yield
 
 
-app = FastAPI(title="Fact-Check Bot API", lifespan=lifespan)
+app = FastAPI(title="TruthStream API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,11 +37,6 @@ app.add_middleware(
 class PostCreate(BaseModel):
     content: str
     username: str = "User"
-
-
-class VerdictUpdate(BaseModel):
-    verdict: str
-    summary: Optional[str] = None
 
 
 class PostResponse(BaseModel):
@@ -76,40 +71,17 @@ async def create_post(post: PostCreate, background_tasks: BackgroundTasks):
 
 @app.post("/api/posts/{post_id}/check")
 async def check_post(post_id: int, background_tasks: BackgroundTasks):
-    """On-demand fact-check for any post (e.g. an RSS article the user clicked)."""
+    """On-demand fact-check for any post (e.g. an RSS article)."""
     post = next((p for p in posts_db if p["id"] == post_id), None)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     
-    # Allow re-checking if quota was hit or it failed
-    if post.get("bot_reply") and post["bot_reply"].get("status") == "success" and "RESOURCE_EXHAUSTED" not in post["bot_reply"].get("summary", ""):
+    # Allow re-checking if it hit quota or failed
+    if post.get("bot_reply") and post["bot_reply"].get("status") == "success" and "RESOURCE_EXHAUSTED" not in str(post["bot_reply"].get("summary", "")):
         return {"status": "already_checked"}
         
     background_tasks.add_task(bot.analyze_and_reply, post_id, posts_db)
     return {"status": "checking"}
-
-
-@app.post("/api/posts/{post_id}/verdict")
-async def manual_verdict(post_id: int, update: VerdictUpdate):
-    """Manually override the verdict of a post."""
-    post = next((p for p in posts_db if p["id"] == post_id), None)
-    if not post:
-        raise HTTPException(status_code=404, detail="Post not found")
-    
-    # Initialize bot_reply if it doesn't exist
-    if not post.get("bot_reply"):
-        post["bot_reply"] = {"status": "success", "sources": []}
-    
-    post["bot_reply"]["verdict"] = update.verdict
-    
-    # Just update the bold prefix if summary already exists
-    old_summary = post["bot_reply"].get("summary", "")
-    import re
-    clean_summary = re.sub(r'^\*\*VERDICT:.*?\*\*\s*', '', old_summary)
-    
-    post["bot_reply"]["summary"] = f"**VERDICT: {update.verdict.upper()}** {clean_summary}"
-    
-    return post
 
 
 @app.get("/api/posts")
@@ -121,3 +93,8 @@ async def get_posts():
 frontend_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend")
 if os.path.exists(frontend_dir):
     app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
+else:
+    # Fallback/Development case
+    @app.get("/")
+    async def read_index():
+        return {"message": "TruthStream API is running. Frontend directory not found."}

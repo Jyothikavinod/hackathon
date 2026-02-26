@@ -180,18 +180,6 @@ function updateBotReply(postNode, post) {
         loadingElem.classList.add('hidden');
         replyContainer.classList.remove('hidden');
 
-        // Setup Manual Override Buttons
-        const btns = replyContainer.querySelectorAll('.btn-override');
-        btns.forEach(btn => {
-            btn.onclick = () => {
-                let v = 'unverified';
-                if (btn.classList.contains('btn-true')) v = 'true';
-                if (btn.classList.contains('btn-false')) v = 'false';
-                if (btn.classList.contains('btn-unverified')) v = 'unverified';
-                setManualVerdict(post.id, v, postNode);
-            };
-        });
-
         const verdictPill = replyContainer.querySelector('.bot-verdict-pill');
         const verdict = post.bot_reply.verdict || 'unverified';
         verdictPill.textContent = verdict.toUpperCase();
@@ -262,26 +250,5 @@ async function triggerFactCheck(postId, postCard, btn) {
         btn.innerHTML = '<i data-lucide="search-check"></i> Fact-Check This';
         lucide.createIcons();
         console.error('Fact-check trigger failed:', e);
-    }
-}
-
-async function setManualVerdict(postId, verdict, postNode) {
-    try {
-        const res = await fetch(`${API_URL}/${postId}/verdict`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ verdict })
-        });
-        if (res.ok) {
-            const updatedPost = await res.json();
-            // Update the UI immediately
-            updateBotReply(postNode, updatedPost);
-
-            // Flash effect
-            postNode.classList.add('flash-updated');
-            setTimeout(() => postNode.classList.remove('flash-updated'), 500);
-        }
-    } catch (e) {
-        console.error('Manual verdict failed:', e);
     }
 }

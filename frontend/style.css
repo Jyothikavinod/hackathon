@@ -499,66 +499,6 @@ textarea::placeholder {
     padding-top: 0.75rem;
 }
 
-/* Manual Overrides */
-.bot-overrides {
-    margin-top: 1rem;
-    display: flex;
-    gap: 0.5rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    padding-top: 0.75rem;
-}
-
-.btn-override {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: var(--text-muted);
-    padding: 0.3rem 0.6rem;
-    border-radius: 6px;
-    font-size: 0.75rem;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-}
-
-.btn-override:hover {
-    background: rgba(255, 255, 255, 0.12);
-    transform: translateY(-1px);
-}
-
-.btn-true:hover {
-    border-color: #10b981;
-    color: #10b981;
-}
-
-.btn-false:hover {
-    border-color: #ef4444;
-    color: #ef4444;
-}
-
-.btn-unverified:hover {
-    border-color: #94a3b8;
-    color: #94a3b8;
-}
-
-.flash-updated {
-    animation: flashGreen 0.5s ease-out;
-}
-
-@keyframes flashGreen {
-    0% {
-        background: rgba(16, 185, 129, 0);
-    }
-
-    50% {
-        background: rgba(16, 185, 129, 0.15);
-    }
-
-    100% {
-        background: rgba(16, 185, 129, 0);
-    }
-}
 
 .sources-list {
     list-style-type: none;
