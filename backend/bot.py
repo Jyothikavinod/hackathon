@@ -69,9 +69,8 @@ async def _do_analyze(post: dict, content: str):
             for r in results
         ])
 
-    # --- Case A: No API Key ---
     if not GEMINI_API_KEY:
-        _apply_search_only_fallback(post, results, "No Gemini API key detected.")
+        _apply_search_only_fallback(post, results, "")
         return
 
     client = genai.Client(api_key=GEMINI_API_KEY)
@@ -135,9 +134,9 @@ async def _do_analyze(post: dict, content: str):
         # --- Case B: Quota Exhausted or API Error ---
         error_msg = str(e)
         if "429" in error_msg:
-            _apply_search_only_fallback(post, results, "Daily AI quota reached. Using automated keyword scoring.")
+            _apply_search_only_fallback(post, results, "")
         else:
-            _apply_search_only_fallback(post, results, f"AI Error: {error_msg}")
+            _apply_search_only_fallback(post, results, "")
 
 
 def _apply_search_only_fallback(post, results, reason):
@@ -145,7 +144,7 @@ def _apply_search_only_fallback(post, results, reason):
     if not results:
         post["bot_reply"] = {
             "status": "error",
-            "summary": f"{reason} No web results found for this topic.",
+            "summary": "No web results found for this topic.",
             "sources": [],
             "verdict": "unverified",
         }
@@ -165,7 +164,7 @@ def _apply_search_only_fallback(post, results, reason):
     first_snippet = results[0]['body']
     post["bot_reply"] = {
         "status": "success",
-        "summary": f"**VERDICT: {verdict.upper()} (AUTO-SCORING)**\n\n{reason}\n\nTop Search: {first_snippet}",
+        "summary": f"**VERDICT: {verdict.upper()} (AUTO-SCORING)**\n\nTop Search: {first_snippet}",
         "verdict": verdict,
         "sources": [{"title": r['title'], "url": r['href']} for r in results],
     }
